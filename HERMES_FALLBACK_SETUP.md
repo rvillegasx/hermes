@@ -1,13 +1,13 @@
 # Registro de Incidentes y Ajustes de Respaldo (Fallback) — Hermes Agent
 
-**Fecha:** 11 de agosto de 2026  
+**Última Actualización:** 12 de agosto de 2026  
 **Servidor Afectado:** `zeus` (Ubuntu Linux)  
 **Ubicación de Configuración:** `/home/rvillegas/.hermes/`  
 **Autor:** Antigravity AI  
 
 ---
 
-## 1. Contexto del Incidente
+## 1. Contexto del Incidente (11 de agosto de 2026)
 
 A las **11:04 AM CST**, el cronjob programado `iptv-vencimientos-manana` (ID: `5251d63fd04f`) reportó un estado de error en las alertas del sistema.
 
@@ -31,7 +31,7 @@ A las **11:04 AM CST**, el cronjob programado `iptv-vencimientos-manana` (ID: `5
 
 ---
 
-## 3. Ajustes de Infraestructura e Implementación de Fallback
+## 3. Ajustes de Infraestructura e Implementación de Fallback Inicial (11 de agosto de 2026)
 
 Para prevenir que futuras indisponibilidades de `Console Go` detengan los cronjobs de Hermes, se configuró una cadena de proveedores de respaldo (**Fallback Providers**).
 
@@ -41,30 +41,59 @@ Se registró la clave de la API de **Google AI Studio** en las variables de ento
 * **Variable:** `GEMINI_API_KEY`
 * **Verificación:** Prueba de solicitud a `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent` resultando en **HTTP 200 OK**.
 
-### B. Configuración de la Cadena de Fallback en Hermes
-Se actualizó la configuración de Hermes en `/home/rvillegas/.hermes/config.yaml` agregando el bloque:
+---
+
+## 4. Actualización a Arquitectura de 3 Niveles con DeepSeek V4 Pro (12 de agosto de 2026)
+
+Para mejorar la calidad de razonamiento y capacidad técnica del agente manteniendo alta disponibilidad, se promovió **DeepSeek V4 Pro** como modelo principal y se estructuró una cadena de respaldo multinivel.
+
+### A. Configuración Final en `/home/rvillegas/.hermes/config.yaml`
 
 ```yaml
+model:
+  default: deepseek-v4-pro
+  provider: opencode-go
+  base_url: https://opencode.ai/zen/go/v1
+  api_mode: chat_completions
+
 fallback_providers:
+  - provider: opencode-go
+    model: kimi-k2.6
+    base_url: https://opencode.ai/zen/go/v1
+    api_mode: chat_completions
   - provider: gemini
     model: gemini-2.5-flash
     key_env: GEMINI_API_KEY
 ```
 
-### C. Cadena Activa Actual
-Verificada mediante `hermes fallback list`:
-* **Primary (Principal):** `kimi-k2.6` *(vía opencode-go)*
-* **Fallback 1 (Respaldo):** `gemini-2.5-flash` *(vía gemini / Google AI Studio)*
+### B. Cadena Activa Actual (3 Niveles)
 
-### D. Reinicio de Gateway
-Se reinició el proceso daemon de Hermes Gateway para aplicar los cambios de entorno y configuración:
+Verificada en `zeus` mediante `/home/rvillegas/.local/bin/hermes fallback list`:
+
+```text
+  Primary:   deepseek-v4-pro  (via opencode-go)
+
+  Fallback chain (2 entries):
+    1. kimi-k2.6         (via opencode-go)  [https://opencode.ai/zen/go/v1]
+    2. gemini-2.5-flash  (via gemini)
+```
+
+| Nivel | Rol | Modelo | Proveedor / Infraestructura |
+| :--- | :--- | :--- | :--- |
+| **0** | **Principal (Primary)** | `deepseek-v4-pro` | `opencode-go` (`https://opencode.ai/zen/go/v1`) |
+| **1** | **Respaldo 1 (Fallback 1)** | `kimi-k2.6` | `opencode-go` (`https://opencode.ai/zen/go/v1`) |
+| **2** | **Respaldo 2 (Fallback 2)** | `gemini-2.5-flash` | `gemini` (Google AI Studio) |
+
+### C. Reinicio y Validación
+Se reinició el servicio daemon de Hermes Gateway y se probó la ejecución:
 ```bash
 hermes gateway restart
 ```
+* **Estado:** Daemon activo (`PID 1749342`), respuestas rápidas y funcionales.
 
 ---
 
-## 4. Comandos de Referencia
+## 5. Comandos de Referencia
 
 Para consultar o modificar esta configuración en el futuro desde el servidor `zeus`:
 
@@ -75,7 +104,9 @@ Para consultar o modificar esta configuración en el futuro desde el servidor `z
 | **Remover un respaldo** | `hermes fallback remove` |
 | **Consultar estado de cronjobs** | `hermes cron list` |
 | **Reiniciar gateway** | `hermes gateway restart` |
+| **Ver estado del daemon gateway** | `hermes gateway status` |
 
 ---
 
-*Documento generado automáticamente tras la sesión de mantenimiento del 11 de agosto de 2026.*
+*Documento actualizado el 12 de agosto de 2026 tras la configuración de DeepSeek V4 Pro y la cadena de respaldo de 3 niveles.*
+
